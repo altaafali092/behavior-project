@@ -12,9 +12,7 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 class BehaviorAuthManager
 {
-    public function __construct(private BehaviorScorer $scorer)
-    {
-    }
+    public function __construct(private BehaviorScorer $scorer) {}
 
     /**
      * @param  array<string, mixed>  $payload
@@ -25,11 +23,16 @@ class BehaviorAuthManager
         $userId = $user->getAuthIdentifier();
         $deviceType = $this->sanitizeDeviceType($payload['device_type'] ?? 'desktop');
         $features = $this->sanitizeFeatures($payload['features'] ?? []);
-        $hasHumanTyping = $this->hasHumanTyping($features);
+        // $hasHumanTyping = $this->hasHumanTyping($features);
+
+        $features = $this->sanitizeSample($payload);
+        $passwordPasted = (bool) ($payload['password_pasted'] ?? false);
+        $hasHumanTyping = $this->hasHumanTyping($features) && ! $passwordPasted;
 
         $trusted = $this->getTrustedSamples($userId, $deviceType);
         $trustedCount = count($trusted);
         $enrollmentTarget = (int) config('behavior-auth.enrollment_samples', 5);
+
 
         // Phase 1: Enrollment — collect real typing baseline without saving autofill/zero bursts
         if ($trustedCount < $enrollmentTarget) {
@@ -60,7 +63,7 @@ class BehaviorAuthManager
         // Phase 2: Flag missing or synthetic (autofill/paste) keystrokes immediately
         $baselineHasTyping = count(array_filter(
             $trusted,
-            fn (array $s) => $this->hasHumanTyping($s)
+            fn(array $s) => $this->hasHumanTyping($s)
         )) > 0;
 
         if ($baselineHasTyping && ! $hasHumanTyping) {
@@ -191,7 +194,7 @@ class BehaviorAuthManager
             ->get(['features']);
 
         return $rows
-            ->map(fn ($row) => $this->sanitizeFeatures(json_decode($row->features, true) ?? []))
+            ->map(fn($row) => $this->sanitizeFeatures(json_decode($row->features, true) ?? []))
             ->all();
     }
 
@@ -216,12 +219,49 @@ class BehaviorAuthManager
     }
 
     /** @param array<string, float> $features */
+    // private function hasHumanTyping(array $features): bool
+    // {
+    //     return ($features['avg_dwell_time'] ?? 0.0) >= 15.0
+    //         && ($features['avg_flight_time'] ?? 0.0) >= 5.0;
+    // }
     private function hasHumanTyping(array $features): bool
     {
-        return ($features['avg_dwell_time'] ?? 0.0) >= 15.0
-            && ($features['avg_flight_time'] ?? 0.0) >= 5.0;
+        $dwellOk = ($features['avg_dwell_time'] ?? 0.0) >= 15.0;
+        $transitionOk = ($features['avg_flight_time'] ?? 0.0) >= 5.0
+            || ($features['rollover_rate'] ?? 0.0) > 0.0;
+
+        return $dwellOk && $transitionOk;
     }
 
+    /** @param array<string, mixed> $payload */
+    private function sanitizeSample(array $payload): array
+    {
+        $clean = $this->sanitizeFeatures($payload['features'] ?? []);
+        $rawSeq = $payload['sequences'] ?? [];
+        $seq = [];
+
+        foreach (['pwd_hold', 'pwd_dd', 'pwd_ud'] as $key) {
+            if (! isset($rawSeq[$key]) || ! is_array($rawSeq[$key])) {
+                continue;
+            }
+            $values = array_slice($rawSeq[$key], 0, 128);
+            $seq[$key] = array_values(array_map(
+                fn($v) => is_numeric($v) && is_finite((float) $v) ? (float) $v : 0.0,
+                $values
+            ));
+        }
+
+        if (! empty($seq['pwd_hold'])) {
+            $clean['_sequences'] = $seq;
+        }
+
+        return $clean;
+    }
+
+
+
+
+    
     /** @return array<string, float> */
     private function sanitizeFeatures(array $raw): array
     {

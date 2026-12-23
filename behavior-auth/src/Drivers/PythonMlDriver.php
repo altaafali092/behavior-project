@@ -2,10 +2,10 @@
 
 namespace altaaf\BehaviorAuth\Drivers;
 
+use altaaf\BehaviorAuth\Contracts\BehaviorScorer;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
-use altaaf\BehaviorAuth\Contracts\BehaviorScorer;
 
 class PythonMlDriver implements BehaviorScorer
 {
@@ -26,6 +26,8 @@ class PythonMlDriver implements BehaviorScorer
                 'user_id' => (string) $userId,
                 'device_type' => $deviceType,
                 'samples' => array_map(fn (array $s) => $this->vectorize($s), $samples),
+                // <-- Added here
+                'sequences' => array_map(fn (array $s) => $s['_sequences'] ?? null, $samples),
             ]);
 
             if ($response->successful()) {
@@ -54,9 +56,14 @@ class PythonMlDriver implements BehaviorScorer
                 'user_id' => (string) $userId,
                 'device_type' => $deviceType,
                 'features' => $this->vectorize($features),
+                // <-- Added here
+                'sequences' => $features['_sequences'] ?? null,
             ]);
 
             if ($response->successful() && $response->json('risk_score') !== null) {
+                // <-- Added here
+                Log::info('BehaviorAuth score breakdown', $response->json());
+
                 return round((float) $response->json('risk_score'), 4);
             }
 
