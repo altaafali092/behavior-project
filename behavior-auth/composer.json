@@ -1,0 +1,22 @@
+{
+    "name": "altaaf/behavior-auth",
+    "description": "Behavioral biometrics (keystroke, mouse, scroll) risk-based auth for Laravel with optional Python ML.",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.2",
+        "illuminate/support": ">=10.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "altaaf\\BehaviorAuth\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "altaaf\\BehaviorAuth\\BehaviorAuthServiceProvider"
+            ]
+        }
+    }
+}
