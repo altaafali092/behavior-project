@@ -4,6 +4,7 @@ namespace altaaf\BehaviorAuth\Notifications;
 
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Str;
 
 class VerifySuspiciousLogin extends Notification
 {
@@ -11,9 +12,11 @@ class VerifySuspiciousLogin extends Notification
         private string $verifyUrl,
         private string $deviceType,
         private float $riskScore,
-        private int $ttlMinutes
-    ) {
-    }
+        private int $ttlMinutes,
+        private ?string $ipAddress = null,
+        private ?string $userAgent = null,
+        private ?string $attemptedAt = null,
+    ) {}
 
     public function via(object $notifiable): array
     {
@@ -23,12 +26,21 @@ class VerifySuspiciousLogin extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         $riskPercent = (int) round($this->riskScore * 100);
+        $ipAddress = $this->ipAddress ?? request()?->ip() ?? 'Unknown';
+        $userAgent = Str::limit($this->userAgent ?? request()?->userAgent() ?? 'Unknown', 100);
+        $attemptedAt = $this->attemptedAt ?? now()->format('M d, Y h:i A T');
 
         return (new MailMessage)
-            ->subject('Verify your unusual login attempt')
-            ->line("Someone entered your password from a {$this->deviceType} device, but the typing and mouse behavior did not match your usual pattern (risk score: {$riskPercent}%).")
-            ->line('If this was you, click the button below to approve the login and update your behavioral profile.')
-            ->action('Approve Login', $this->verifyUrl)
-            ->line("This link expires in {$this->ttlMinutes} minutes. If this wasn't you, change your password immediately.");
+            ->subject("Verify your unusual login attempt ({$riskPercent}% risk)")
+            ->view('emails.verify-login', [
+                'userName' => $notifiable->name ?? 'there',
+                'verifyUrl' => $this->verifyUrl,
+                'deviceType' => $this->deviceType,
+                'riskPercent' => $riskPercent,
+                'ttlMinutes' => $this->ttlMinutes,
+                'ipAddress' => $ipAddress,
+                'userAgent' => $userAgent,
+                'attemptedAt' => $attemptedAt,
+            ]);
     }
 }

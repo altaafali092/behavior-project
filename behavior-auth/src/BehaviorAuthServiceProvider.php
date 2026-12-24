@@ -2,11 +2,11 @@
 
 namespace altaaf\BehaviorAuth;
 
-use Illuminate\Support\ServiceProvider;
 use altaaf\BehaviorAuth\Contracts\BehaviorScorer;
 use altaaf\BehaviorAuth\Drivers\PhpStatisticalDriver;
 use altaaf\BehaviorAuth\Drivers\PythonMlDriver;
 use altaaf\BehaviorAuth\Services\BehaviorAuthManager;
+use Illuminate\Support\ServiceProvider;
 
 class BehaviorAuthServiceProvider extends ServiceProvider
 {
@@ -39,6 +39,7 @@ class BehaviorAuthServiceProvider extends ServiceProvider
     {
         $this->loadMigrationsFrom(__DIR__ . '/../database/migrations');
         $this->loadRoutesFrom(__DIR__ . '/../routes/web.php');
+        $this->loadViewsFrom(__DIR__ . '/../resources/views', 'behavior-auth');
 
         if ($this->app->runningInConsole()) {
             $this->publishes([
@@ -48,6 +49,10 @@ class BehaviorAuthServiceProvider extends ServiceProvider
             $this->publishes([
                 __DIR__ . '/../resources/js' => resource_path('js/vendor/behavior-auth'),
             ], 'behavior-auth-js');
+
+            $this->publishes([
+                __DIR__ . '/../resources/views' => resource_path('views/vendor/behavior-auth'),
+            ], 'behavior-auth-views');
         }
     }
 }
