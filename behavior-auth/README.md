@@ -20,7 +20,7 @@ When suspicious behavior is detected, the login is paused and a single-use, cryp
 ## Package Structure
 
 ```text
-laravel-behavior-auth/
+behavior-auth/
 ├── config/
 │   └── behavior-auth.php
 ├── database/
@@ -117,7 +117,7 @@ For local development (path repository), add the repository entry to your Larave
     "repositories": [
         {
             "type": "path",
-            "url": "../laravel-behavior-auth"
+            "url": "../behavior-auth"
         }
     ]
 }
@@ -126,10 +126,10 @@ For local development (path repository), add the repository entry to your Larave
 Then require the package:
 
 ```bash
-composer require altaaf/laravel-behavior-auth:@dev
+composer require altaaf/behavior-auth:@dev
 ```
 
-*(Note: If Composer copies the package directory instead of symlinking it on Windows, run `composer update altaaf/laravel-behavior-auth` after making changes inside `laravel-behavior-auth/`.)*
+*(Note: If Composer copies the package directory instead of symlinking it on Windows, run `composer update altaaf/behavior-auth` after making changes inside `behavior-auth/`.)*
 
 Laravel automatically discovers `altaaf\BehaviorAuth\BehaviorAuthServiceProvider` (if auto-discovery is disabled in your app, register it manually).
 
@@ -169,7 +169,7 @@ Switch `BEHAVIOR_AUTH_DRIVER=php` if you want to run solely on the PHP statistic
 
 ### 5. Start the Python ML Service
 
-Inside `laravel-behavior-auth/ml-service`:
+Inside `behavior-auth/ml-service`:
 
 ```bash
 python -m venv .venv
@@ -263,7 +263,7 @@ Google no longer allows regular account passwords or "Less secure apps" for SMTP
 1. Open your Google Account → **Security** (`https://myaccount.google.com/security`).
 2. Turn on **2-Step Verification** if it is not already enabled.
 3. Open **App passwords** (`https://myaccount.google.com/apppasswords`).
-4. Enter a name (for example, `Laravel BehaviorAuth`) and click **Create**.
+4. Enter a name (for example, `BehaviorAuth`) and click **Create**.
 5. Copy the generated 16-character password and **remove all spaces** (e.g., `abcdefghijklmnop`).
 
 > Keep your App Password strictly inside `.env` and never commit it to Git. Standard Gmail accounts also enforce daily sending limits, so use a dedicated transactional provider (such as Resend, Postmark, SES, or Brevo) for high-volume production traffic.
@@ -362,7 +362,7 @@ Sending mail synchronously adds 2–4 seconds to blocked login requests. To send
    ```bash
    php artisan tinker --execute="DB::table('behavior_samples')->truncate(); DB::table('behavior_challenges')->truncate();"
    # PowerShell:
-   Remove-Item ..\laravel-behavior-auth\ml-service\models\*.joblib -ErrorAction SilentlyContinue
+   Remove-Item ..\behavior-auth\ml-service\models\*.joblib -ErrorAction SilentlyContinue
    ```
 2. Log in manually (typing both email and password, no autofill) until `enrollment_samples` rows are collected and the `.joblib` model file is created.
 3. Log in normally to confirm `decision: "allow"` and a low `risk_score`.
@@ -386,7 +386,7 @@ Sending mail synchronously adds 2–4 seconds to blocked login requests. To send
 | Verification link redirects back as invalid or expired | `APP_URL` does not match the browser host/port, link exceeded `verify_link_ttl_minutes`, or the link was already clicked once. |
 | Duplicate `behavior_samples` rows on one login | Fortify called `authenticateUsing()` twice on the same request. Add the `$request->attributes` check shown above and keep the submit button disabled while processing. |
 | Autofill or paste logins bypass detection | Verify `behavior-collector.js` is published/updated, clear any polluted baseline rows with `avg_dwell_time < 15`, and remove old `.joblib` files before re-enrolling. |
-| Edits in `laravel-behavior-auth/` do not take effect | Composer copied the package instead of symlinking it. Run `composer update altaaf/laravel-behavior-auth` and `php artisan optimize:clear`. |
+| Edits in `behavior-auth/` do not take effect | Composer copied the package instead of symlinking it. Run `composer update altaaf/behavior-auth` and `php artisan optimize:clear`. |
 
 ---
 
